@@ -2,9 +2,11 @@
 
 Official documentation and registry metadata for the **SMM RED** remote [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server.
 
-Connect **Claude Code**, **Cursor**, **Windsurf**, **Claude Desktop**, **n8n**, or any MCP-compatible AI client directly to `https://smm.red/mcp` to browse live SMM services, inspect the Market Stability Index, quote Digital Store items, audit your catalog, track orders, and talk to support.
+Connect **Claude**, **ChatGPT**, **Cursor**, **Claude Code**, **Raycast**, **Zed**, **n8n**, or any MCP-compatible AI client directly to SMM RED to browse live SMM services, inspect the Market Stability Index, quote Digital Store items, audit your catalog, track orders, and talk to support.
 
-- **Endpoint:** `https://smm.red/mcp` (Streamable HTTP, JSON-RPC 2.0)
+- **OAuth 2.1 Endpoint (1-click sign-in):** `https://smm.red/mcp/oauth` (PKCE S256 & Dynamic Client Registration)
+- **Public & Key Endpoint:** `https://smm.red/mcp` (Streamable HTTP, JSON-RPC 2.0)
+- **OAuth Discovery Metadata:** `https://smm.red/.well-known/oauth-authorization-server`
 - **Server Card:** `https://smm.red/.well-known/mcp/server-card.json`
 - **Docs & Key Manager:** https://smm.red/api?tab=mcp
 - **Live Market Stability Index:** https://smm.red/market-index
@@ -14,15 +16,30 @@ Connect **Claude Code**, **Cursor**, **Windsurf**, **Claude Desktop**, **n8n**, 
 
 ## Features
 
-- **Public read-only access with zero setup:** 11 tools, 4 prompts, and 2 live resources work immediately without an API key or account.
-- **Dedicated personal MCP keys:** Create up to 5 named `smmred_mcp_` keys per account on https://smm.red/api?tab=mcp (isolated from REST API v2 tokens).
-- **Safe by default:** Keys start in read-only mode. Catalog/refill/cancel/support (`OPS`) and balance-spending order creation (`ORDERS`) are controlled by separate toggles.
+- **1-click OAuth 2.1 sign-in:** Connect Claude.ai, ChatGPT, Cursor, Claude Code, Raycast, or Zed using `https://smm.red/mcp/oauth` with browser consent, PKCE S256, Dynamic Client Registration (RFC 7591), and rotating refresh tokens.
+- **Public read-only access with zero setup:** 11 tools, 4 prompts, and 2 live resources work immediately on `https://smm.red/mcp` without an API key or account.
+- **Dedicated personal MCP keys:** Create up to 5 named `smmred_mcp_` keys per account on https://smm.red/api?tab=mcp for scripts and automations like n8n (isolated from REST API v2 tokens).
+- **Safe by default:** Both OAuth sessions and manual keys start in read-only mode. Catalog/refill/cancel/support (`OPS`) and balance-spending order creation (`ORDERS`) are controlled by separate toggles.
 - **Atomic spend caps & audit log:** Configure per-order and daily USD spend limits, enforce required `idempotency_key` on every order, and review recent actions directly in your dashboard.
 - **18 languages:** Pass `Accept-Language` (e.g. `en`, `ru`, `es`, `de`, `tr`, `ar`, `pt-BR`) for localized names, notes, and prompts.
 
 ## Quick Start
 
-### Claude Code CLI
+### OAuth 2.1 (1-click sign-in, recommended)
+
+Use `https://smm.red/mcp/oauth` in any OAuth-capable MCP client:
+
+- **Claude.ai / ChatGPT:** Settings -> Connectors -> Add custom connector -> paste `https://smm.red/mcp/oauth`.
+- **Cursor / Raycast / Zed:** Add `https://smm.red/mcp/oauth` as a remote Streamable HTTP MCP server and complete sign-in in your browser.
+- **Claude Code CLI:**
+
+```bash
+claude mcp add --transport http smm-red https://smm.red/mcp/oauth
+```
+
+You will be redirected to SMM RED to pick read-only, `OPS`, or `ORDERS` permissions and optional USD spend caps. You can inspect activity or revoke access anytime at https://smm.red/api?tab=mcp.
+
+### Claude Code CLI (Public or Static Key)
 
 ```bash
 # Public read-only (no key required)
@@ -66,7 +83,7 @@ Add to your MCP config (`~/.cursor/mcp.json` or equivalent):
         "--header",
         "Authorization: Bearer YOUR_MCP_KEY",
         "--header",
-        "Accept-Language: en"
+        "Accept-Language": "en"
       ]
     }
   }
@@ -113,7 +130,7 @@ curl -X POST https://smm.red/mcp \
 
 ## Available Tools (28)
 
-Write tools stay hidden from `tools/list` until the corresponding toggle is enabled on your key.
+Write tools stay hidden from `tools/list` until the corresponding toggle is enabled on your key or OAuth session.
 
 ### Public (11 tools, no key required)
 
@@ -131,7 +148,7 @@ Write tools stay hidden from `tools/list` until the corresponding toggle is enab
 | `search_store_catalog` | Browse Digital Store brands and offers (Steam, Telegram Stars/Premium, gift cards, top-ups) |
 | `quote_store_order` | Calculate the exact USD price for a Digital Store item (read-only) |
 
-### Account Read-Only (9 tools, MCP key)
+### Account Read-Only (9 tools, MCP key or OAuth)
 
 | Tool | Description |
 | --- | --- |
@@ -170,10 +187,12 @@ Write tools stay hidden from `tools/list` until the corresponding toggle is enab
 
 ## Security & Rate Limits
 
-- Dedicated key prefix (`smmred_mcp_`). Keys are stored hashed (SHA-256) and never work on `/api/v2` (and API v2 tokens never work on `/mcp`).
-- Header-only authentication (`Authorization: Bearer <key>` or `X-MCP-Key`). Keys passed in URL query strings are rejected.
-- Default mode is strictly read-only. Operations (`OPS`) and balance-spending orders (`ORDERS`) are enabled independently per key.
-- Rate limits: 20 req/min (200/hour) without a key; 120 req/min with a key; 20 write calls/min; 5 support messages per 10 minutes.
+- **OAuth 2.1 security:** Supports RFC 9728 Protected Resource Metadata, RFC 8414 Authorization Server Metadata, RFC 7591 Dynamic Client Registration with strict `redirect_uris` validation, RFC 8707 `resource` binding, mandatory PKCE `S256`, single-use authorization codes (60s TTL), and rotating refresh tokens with reuse detection and instant family revocation.
+- **Key isolation:** Dedicated key prefix (`smmred_mcp_`). Tokens are stored hashed (SHA-256) and never work on `/api/v2` (and API v2 tokens never work on `/mcp` or `/mcp/oauth`).
+- **Header-only auth:** `Authorization: Bearer <token>` or `X-MCP-Key`. Keys passed in URL query strings are rejected.
+- **Instant revocation:** Revoking any OAuth connection or static key at https://smm.red/api?tab=mcp immediately invalidates its access and refresh tokens.
+- **Least privilege by default:** Default mode is strictly read-only. Operations (`OPS`) and balance-spending orders (`ORDERS`) are enabled independently per key.
+- **Rate limits:** 20 req/min (200/hour) without a key; 120 req/min with a key; 20 write calls/min; 5 support messages per 10 minutes; 10 client registrations/min (60/hour).
 - Only public catalog data, market stability status, and your own orders/messages are exposed.
 
 ## License
