@@ -3,7 +3,7 @@
   "name": "io.github.myRed-orbit/smm-red-mcp",
   "title": "SMM RED",
   "description": "SMM services catalog, Market Stability Index, Store quotes, and reseller tools via remote MCP.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "websiteUrl": "https://smm.red/api?tab=mcp",
   "icons": [
     {
@@ -28,6 +28,10 @@
           "placeholder": "Bearer smmred_mcp_..."
         }
       ]
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://smm.red/mcp/oauth"
     }
   ]
 }
